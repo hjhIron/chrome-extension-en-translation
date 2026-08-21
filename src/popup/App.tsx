@@ -1,7 +1,8 @@
-// 弹出主页面应用入口组件（任务 4：设置面板视图切换；任务 6：打字机流式输出；任务 7：md-wx 完整渲染）
+// 弹出主页面应用入口组件（任务 4：设置面板视图切换；任务 6：打字机流式输出；任务 7：md-wx 完整渲染；任务 9：最近一次结果持久化）
 // 布局依据：docs/layouts/示意图-弹出主页面.md、docs/layouts/示意图-设置面板.md
 import React, { useEffect, useRef, useState } from 'react'
 import type { ThemeType } from 'md-wx'
+import { STORAGE_KEY_RESULT } from '../shared/constants'
 import {
   MSG_EXTRACT_START,
   MSG_TRANSLATE_START,
@@ -10,7 +11,7 @@ import {
   MSG_TRANSLATE_ERROR,
 } from '../shared/messages'
 import type { ExtensionMessage, MessageResponse } from '../shared/messages'
-import type { ArticleResult } from '../shared/types'
+import type { ArticleResult, TranslationResult } from '../shared/types'
 import TranslateButton from './components/TranslateButton'
 import ResultView from './components/ResultView'
 import SettingsPanel from './components/SettingsPanel'
@@ -22,6 +23,7 @@ const STATUS_DONE = '状态：翻译完成'
 const STATUS_SAVED = '状态：配置已保存'
 const STATUS_COPIED = '状态：已复制到剪贴板'
 const STATUS_DOWNLOAD_PREFIX = '状态：已下载'
+const STATUS_LOADED_LAST = '状态：已加载最近一次翻译结果'
 
 /** md-wx 内置 5 种主题（布局 2.5「🎨 主题」循环切换） */
 const THEMES: ThemeType[] = ['minimal', 'sakura', 'forest', 'ocean', 'sunset']
@@ -73,6 +75,28 @@ const App: React.FC = () => {
 
   // 翻译中已输出的字数（状态区实时计数）
   const outputCharsRef = useRef(0)
+  // 完整译文（头部 + 流式正文），供 DONE 时持久化
+  const translatedTextRef = useRef('')
+  // 当前翻译的文章元数据（持久化记录用）
+  const articleRef = useRef<ArticleResult | null>(null)
+
+  /** 打开插件时读取最近一次翻译结果并展示（布局 3：交互流程、任务 9） */
+  useEffect(() => {
+    void chrome.storage.local
+      .get(STORAGE_KEY_RESULT)
+      .then((stored) => {
+        const record = stored[STORAGE_KEY_RESULT] as TranslationResult | undefined
+        if (record?.markdown) {
+          translatedTextRef.current = record.markdown
+          setResultMarkdown(record.markdown)
+          setIsCompleted(true)
+          setStatusText(STATUS_LOADED_LAST)
+        }
+      })
+      .catch(() => {
+        // 读取失败保持空状态提示
+      })
+  }, [])
 
   /** 监听 Background 广播的翻译分片 / 完成 / 失败消息（任务 6：打字机输出） */
   useEffect(() => {
@@ -80,12 +104,25 @@ const App: React.FC = () => {
       if (message.type === MSG_TRANSLATE_CHUNK) {
         // 实时追加分片，形成打字机效果
         outputCharsRef.current += message.chunk.length
-        setResultMarkdown((prev) => prev + message.chunk)
+        translatedTextRef.current += message.chunk
+        setResultMarkdown(translatedTextRef.current)
         setStatusText(`${STATUS_TRANSLATING_PREFIX} ${outputCharsRef.current} 字`)
       } else if (message.type === MSG_TRANSLATE_DONE) {
         setIsBusy(false)
         setIsCompleted(true)
         setStatusText(STATUS_DONE)
+        // 翻译完成：将最近一次结果写入本地存储（单键覆盖，无历史，任务 9）
+        const article = articleRef.current
+        if (article) {
+          const record: TranslationResult = {
+            title: article.title,
+            author: article.author,
+            url: article.url,
+            markdown: translatedTextRef.current,
+            updatedAt: Date.now(),
+          }
+          void chrome.storage.local.set({ [STORAGE_KEY_RESULT]: record }).catch(() => {})
+        }
       } else if (message.type === MSG_TRANSLATE_ERROR) {
         setIsBusy(false)
         setIsError(true)
@@ -129,7 +166,8 @@ const App: React.FC = () => {
       return
     }
 
-    // 提取成功：先展示原文预览，作为翻译未启动前的兜底
+    // 提取成功：记录文章元数据，先展示原文预览，作为翻译未启动前的兜底
+    articleRef.current = article
     setResultMarkdown(article.markdown)
 
     // 第二步：请求 Background 开始流式翻译（翻译中保持禁用按钮，分片到达后打字机输出）
@@ -142,7 +180,8 @@ const App: React.FC = () => {
       if (translateResponse?.ok) {
         // 翻译已受理：重置字数计数，立即展示元信息头部，正文随分片追加
         outputCharsRef.current = 0
-        setResultMarkdown(buildTranslationHeader(article))
+        translatedTextRef.current = buildTranslationHeader(article)
+        setResultMarkdown(translatedTextRef.current)
         setStatusText(`${STATUS_TRANSLATING_PREFIX} 0 字`)
       } else {
         // 翻译未受理（如未配置 API Key）：保留原文预览并提示错误
