@@ -1,6 +1,7 @@
-// 弹出主页面应用入口组件（任务 4：设置面板视图切换；任务 6：打字机流式输出）
+// 弹出主页面应用入口组件（任务 4：设置面板视图切换；任务 6：打字机流式输出；任务 7：md-wx 完整渲染）
 // 布局依据：docs/layouts/示意图-弹出主页面.md、docs/layouts/示意图-设置面板.md
 import React, { useEffect, useRef, useState } from 'react'
+import type { ThemeType } from 'md-wx'
 import {
   MSG_EXTRACT_START,
   MSG_TRANSLATE_START,
@@ -19,6 +20,10 @@ const STATUS_EXTRACTING = '状态：正在提取文章内容…'
 const STATUS_TRANSLATING_PREFIX = '状态：正在翻译，已输出'
 const STATUS_DONE = '状态：翻译完成'
 const STATUS_SAVED = '状态：配置已保存'
+const STATUS_COPIED = '状态：已复制到剪贴板'
+
+/** md-wx 内置 5 种主题（布局 2.5「🎨 主题」循环切换） */
+const THEMES: ThemeType[] = ['minimal', 'sakura', 'forest', 'ocean', 'sunset']
 
 /** 当前视图：主页面或设置面板 */
 type View = 'home' | 'settings'
@@ -44,6 +49,10 @@ const App: React.FC = () => {
   const [isBusy, setIsBusy] = useState(false)
   // 结果展示区内容：原文预览（提取后）或流式译文（翻译中 / 完成）
   const [resultMarkdown, setResultMarkdown] = useState('')
+  // 翻译是否完成：完成后用 md-wx 富文本渲染（任务 7）
+  const [isCompleted, setIsCompleted] = useState(false)
+  // md-wx 当前主题（任务 7：底部「🎨 主题」循环切换）
+  const [theme, setTheme] = useState<ThemeType>('minimal')
 
   // 翻译中已输出的字数（状态区实时计数）
   const outputCharsRef = useRef(0)
@@ -58,6 +67,7 @@ const App: React.FC = () => {
         setStatusText(`${STATUS_TRANSLATING_PREFIX} ${outputCharsRef.current} 字`)
       } else if (message.type === MSG_TRANSLATE_DONE) {
         setIsBusy(false)
+        setIsCompleted(true)
         setStatusText(STATUS_DONE)
       } else if (message.type === MSG_TRANSLATE_ERROR) {
         setIsBusy(false)
@@ -76,6 +86,7 @@ const App: React.FC = () => {
   const handleTranslate = async () => {
     setIsBusy(true)
     setIsError(false)
+    setIsCompleted(false)
     setStatusText(STATUS_EXTRACTING)
 
     // 第一步：请求 Background 提取当前页面正文
@@ -136,6 +147,40 @@ const App: React.FC = () => {
     setStatusText(STATUS_SAVED)
   }
 
+  /** 底部「🎨 主题」：循环切换 md-wx 内置 5 种主题（布局 2.5） */
+  const handleThemeCycle = () => {
+    setTheme((prev) => {
+      const index = THEMES.indexOf(prev)
+      return THEMES[(index + 1) % THEMES.length]
+    })
+  }
+
+  /** 底部「📋 复制」：复制最终译文 Markdown 到剪贴板（布局 2.5） */
+  const handleCopy = async () => {
+    if (!resultMarkdown) {
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(resultMarkdown)
+      setIsError(false)
+      setStatusText(STATUS_COPIED)
+    } catch {
+      setIsError(true)
+      setStatusText('状态：❌ 复制失败')
+    }
+  }
+
+  /** md-wx 内置复制按钮的回调（任务 7） */
+  const handleMdWxCopy = (success: boolean) => {
+    if (success) {
+      setIsError(false)
+      setStatusText(STATUS_COPIED)
+    } else {
+      setIsError(true)
+      setStatusText('状态：❌ 复制失败')
+    }
+  }
+
   // 设置面板视图（布局：示意图-设置面板.md）
   if (view === 'settings') {
     return <SettingsPanel onSaved={handleSettingsSaved} onBack={() => setView('home')} />
@@ -171,20 +216,36 @@ const App: React.FC = () => {
         {statusText}
       </div>
 
-      {/* 2.4 结果展示区：原文预览 / 打字机流式译文（任务 6） */}
+      {/* 2.4 结果展示区：原文预览 / 打字机流式译文 / md-wx 完整渲染（任务 6、7） */}
       <main className="result-area">
-        <ResultView markdown={resultMarkdown} />
+        <ResultView
+          markdown={resultMarkdown}
+          rendered={isCompleted}
+          theme={theme}
+          onThemeChange={setTheme}
+          onCopy={handleMdWxCopy}
+        />
       </main>
 
-      {/* 2.5 底部操作栏：下载 / 复制 / 主题（置灰占位，启用见任务 7、8） */}
+      {/* 2.5 底部操作栏：下载（任务 8）/ 复制、主题（任务 7） */}
       <footer className="action-bar">
         <button type="button" className="bar-button" disabled>
           ⬇ 下载 .md
         </button>
-        <button type="button" className="bar-button" disabled>
+        <button
+          type="button"
+          className="bar-button"
+          onClick={handleCopy}
+          disabled={!resultMarkdown}
+        >
           📋 复制
         </button>
-        <button type="button" className="bar-button" disabled>
+        <button
+          type="button"
+          className="bar-button"
+          onClick={handleThemeCycle}
+          disabled={!resultMarkdown}
+        >
           🎨 主题
         </button>
       </footer>
