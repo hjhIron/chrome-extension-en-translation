@@ -1,4 +1,4 @@
-// 翻译模块（任务 5）：OpenAI 兼容接口流式调用，分片广播转发至 Popup；完成后持久化（任务 10）
+// 翻译模块（任务 5）：OpenAI 兼容接口流式调用，分片广播转发至 侧边栏；完成后持久化（任务 10）
 import { STORAGE_KEY_CONFIG, STORAGE_KEY_RESULT, DEFAULT_MODEL_CONFIG } from '../shared/constants'
 import type { ArticleResult, ModelConfig, TranslationResult } from '../shared/types'
 import { MSG_TRANSLATE_CHUNK } from '../shared/messages'
@@ -142,7 +142,7 @@ export function validateConfig(config: ModelConfig): string | null {
   return null
 }
 
-/** 执行翻译：发起流式请求并把增量分片广播给 Popup */
+/** 执行翻译：发起流式请求并把增量分片广播给 侧边栏 */
 export async function translateArticle(article: ArticleResult): Promise<void> {
   const config = await loadModelConfig()
 
@@ -194,16 +194,16 @@ export async function translateArticle(article: ArticleResult): Promise<void> {
   }
 
   try {
-    // 累积增量分片：一边广播给 Popup（打字机效果），一边拼装完整译文
+    // 累积增量分片：一边广播给 侧边栏（打字机效果），一边拼装完整译文
     const chunks: string[] = []
     for await (const chunk of readSSEStream(response.body)) {
       chunks.push(chunk)
-      // 广播分片；Popup 关闭等无接收端场景下忽略发送失败
+      // 广播分片；侧边栏 关闭等无接收端场景下忽略发送失败
       await chrome.runtime.sendMessage({ type: MSG_TRANSLATE_CHUNK, chunk }).catch(() => {})
     }
 
     // 翻译完成：将最近一次结果写入本地存储（单键覆盖，无历史，任务 9/10）
-    // 即使 Popup 中途关闭，完整译文也已由 Background 持久化，下次打开仍可恢复
+    // 即使 侧边栏 中途关闭，完整译文也已由 Background 持久化，下次打开仍可恢复
     const record: TranslationResult = {
       title: article.title,
       author: article.author,

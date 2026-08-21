@@ -8,7 +8,7 @@
 | 类别 | 约束 |
 | --- | --- |
 | 浏览器 | Chrome，使用 Manifest V3 |
-| 界面技术 | React（Popup 页面），Markdown 渲染使用 `md-wx` 组件 |
+| 界面技术 | React（Side Panel 侧边栏页面，占满页面高度），Markdown 渲染使用 `md-wx` 组件 |
 | 内容提取 | 需在浏览器内容脚本（Content Script）环境中运行，纯前端完成 |
 | 翻译模型 | 通过 OpenAI SDK 兼容接口调用，本项目默认使用 **Qwen** 系列模型（DashScope 兼容模式） |
 | 网络请求 | 由后台 Service Worker 发起（MV3 下 Content Script 跨域受限） |
@@ -25,7 +25,7 @@
 | 构建工具 | Vite + CRXJS | 面向 Manifest V3 插件的 React 构建与打包 |
 | 翻译 API | OpenAI SDK 兼容接口 + Qwen 模型 | 通过 DashScope 兼容模式（`/compatible-mode/v1`）调用，支持流式输出 |
 | 本地存储 | `chrome.storage.local` | 持久化最近一次翻译结果 |
-| 权限 | `activeTab`、`scripting`、`storage` | 按需最小化权限 |
+| 权限 | `activeTab`、`scripting`、`storage`、`sidePanel` | 按需最小化权限（含侧边栏所需权限） |
 
 ## 3. 内容提取技术方案（核心难点）
 
@@ -78,14 +78,15 @@
 
 - **消息体结构**：系统提示词（约束"保留 Markdown 结构、输出格式"）+ 用户内容（提取得到的 Markdown 原文）。
 - **格式约束**：提示词要求模型保留原文 Markdown 结构（标题、段落、列表、引用、图片等），并遵循需求文档规定的输出模板。
-- **流式输出**：开启流式（stream）响应，将增量内容逐步透传给 Popup，支撑打字机效果。
+- **流式输出**：开启流式（stream）响应，将增量内容逐步透传给侧边栏，支撑打字机效果。
 
 ### 4.3 执行位置
 
 翻译 API 调用统一放在 **Background Service Worker** 中执行：
 
 - 规避 Content Script 的跨域（CORS）限制；
-- Popup 与 Background 通过 `chrome.runtime` 消息通道传递增量译文，Background 收到流式分片后转发给 Popup。
+- 侧边栏与 Background 通过 `chrome.runtime` 消息通道传递增量译文，Background 收到流式分片后转发给侧边栏。
+- 侧边栏在浏览其他页面时保持打开（优于 Popup 弹窗的点击即关），翻译过程不因页面切换而中断。
 
 ### 4.4 上下文长度控制
 
@@ -93,16 +94,17 @@
 
 ### 4.5 配置管理
 
-- API Key、模型名、Base URL 等配置由用户在 Popup 设置面板中填写，存于 `chrome.storage.local`。
+- API Key、模型名、Base URL 等配置由用户在侧边栏设置面板中填写，存于 `chrome.storage.local`。
 - 不做任何密钥硬编码。
 
-## 5. 前端展示设计（Popup）
+## 5. 前端展示设计（Side Panel 侧边栏）
 
 ### 5.1 界面结构
 
 - 顶部：操作区（提取翻译按钮、错误提示区、加载状态）。
 - 主体：翻译结果展示区，使用 `md-wx` 的 `MarkdownRenderer` 组件渲染最终 Markdown。
 - 设置区：模型配置（API Key、模型名、Base URL）。
+- 整体为自适应宽度纵向布局，高度撑满浏览器页面；由 Popup 弹窗演进为 Chrome 右侧边栏，为长译文提供充足空间。
 
 ### 5.2 打字机效果
 
@@ -133,7 +135,7 @@
 ## 6. 本地持久化设计
 
 - 使用 `chrome.storage.local` 存储**唯一一条**记录：`{ title, author, url, markdown, updatedAt }`，键名固定，后一次翻译覆盖前一次。
-- Popup 打开时读取该记录并展示（若存在），实现"最近一次翻译结果可复用"。
+- 侧边栏打开时读取该记录并展示（若存在），实现"最近一次翻译结果可复用"。
 - 不设计历史记录、不提供多条数据管理。
 
 ## 7. 整体数据流
@@ -166,7 +168,7 @@ chrome-extension-en-translation/
 │   ├── content/                   # 内容脚本
 │   │   ├── index.ts               # 内容脚本入口、消息监听
 │   │   └── extractor.ts           # 正文提取 + Markdown 转换（核心）
-│   ├── popup/                     # Popup 界面（React）
+│   ├── sidepanel/                 # 界面（React，Side Panel 侧边栏页面）
 │   │   ├── App.tsx                # 应用入口组件
 │   │   ├── components/            # UI 组件（按钮、错误提示等）
 │   │   │   ├── TranslateButton.tsx
@@ -194,7 +196,7 @@ chrome-extension-en-translation/
 | --- | --- | --- |
 | `src/background` | 网络请求、模型调用、消息路由 | 不包含 DOM 操作 |
 | `src/content` | 页面 DOM 提取与转换 | 不发起外部网络请求 |
-| `src/popup` | 界面渲染、用户交互、结果展示 | 不直接调用翻译 API |
+| `src/sidepanel` | 界面渲染、用户交互、结果展示 | 不直接调用翻译 API |
 | `src/shared` | 跨模块共享的类型、常量、协议定义 | 不包含业务逻辑 |
 | `docs` | 需求与设计文档 | 不存放源码 |
 
@@ -235,7 +237,7 @@ chrome-extension-en-translation/
 ## 10. 安全与隐私
 
 - API Key 仅存于 `chrome.storage.local`，不写入代码、不随包分发。
-- 仅请求必要的权限：`activeTab`、`scripting`、`storage`。
+- 仅请求必要的权限：`activeTab`、`scripting`、`storage`、`sidePanel`。
 - 页面内容仅发送给用户配置的模型服务用于翻译，不向第三方传输。
 - 所有网络请求仅由 Background 发起，Content Script 不做任何外呼。
 

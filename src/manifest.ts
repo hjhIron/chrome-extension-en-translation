@@ -10,7 +10,7 @@ export default defineManifest({
   },
   // 从右侧打开的面板（Chrome 114+）：点击图标即打开，占满页面高度，宽度可拖拽
   side_panel: {
-    default_path: 'src/popup/index.html',
+    default_path: 'src/sidepanel/index.html',
   },
   background: {
     service_worker: 'src/background/index.ts',

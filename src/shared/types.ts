@@ -1,4 +1,4 @@
-// 公共类型定义（跨 background / content / popup 三端共享）
+// 公共类型定义（跨 background / content / sidepanel 三端共享）
 
 /** 文章提取结果（Content Script 提取后输出） */
 export interface ArticleResult {

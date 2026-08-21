@@ -1,4 +1,4 @@
-// 弹出主页面应用入口组件（任务 4：设置面板视图切换；任务 6：打字机流式输出；任务 7：md-wx 完整渲染；任务 9：最近一次结果读取展示）
+// 侧边栏应用入口组件（任务 4：设置面板视图切换；任务 6：打字机流式输出；任务 7：md-wx 完整渲染；任务 9：最近一次结果读取展示）
 // 布局依据：docs/layouts/示意图-弹出主页面.md、docs/layouts/示意图-设置面板.md
 import React, { useEffect, useRef, useState } from 'react'
 import type { ThemeType } from 'md-wx'

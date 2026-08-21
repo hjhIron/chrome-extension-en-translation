@@ -82,7 +82,7 @@ npm run build
 ├── src/
 │   ├── background/            # Service Worker：消息路由、翻译流式调用、结果持久化
 │   ├── content/               # 内容脚本：正文提取 + Markdown 转换
-│   ├── popup/                 # Popup 界面（React）：翻译流程、结果展示、设置面板
+│   ├── sidepanel/             # 侧边栏界面（React）：翻译流程、结果展示、设置面板
 │   ├── shared/                # 共享类型、常量、消息协议、格式化工具
 │   └── manifest.ts            # Manifest 配置（MV3）
 ├── trae/                      # AI 项目规则

@@ -66,5 +66,5 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 })
 
-// 点击工具栏图标直接打开右侧面板（替代原 Popup 弹窗，任务：popup 改右侧面板）
+// 点击工具栏图标直接打开右侧面板（Side Panel，Chrome 114+）
 void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {})
