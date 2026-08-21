@@ -1,0 +1,42 @@
+{
+  "name": "chrome-extension-en-translation",
+  "version": "1.0.0",
+  "description": "SDD  chrom 插件， 翻译英文网页，并精美格式化。",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hjhIron/chrome-extension-en-translation.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/hjhIron/chrome-extension-en-translation/issues"
+  },
+  "homepage": "https://github.com/hjhIron/chrome-extension-en-translation#readme",
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "md-wx": "^1.0.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "turndown": "^7.2.4"
+  },
+  "devDependencies": {
+    "@crxjs/vite-plugin": "^2.7.1",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "@types/turndown": "^5.0.6",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21"
+  }
+}
