@@ -15,8 +15,10 @@ const App: React.FC = () => {
   const [statusText, setStatusText] = useState(STATUS_IDLE)
   const [isError, setIsError] = useState(false)
   const [isExtracting, setIsExtracting] = useState(false)
+  // 提取出的原文 Markdown（任务 3：结果区预览）
+  const [previewMarkdown, setPreviewMarkdown] = useState('')
 
-  /** 一键翻译：请求 Background → Content Script 提取正文（占位链路） */
+  /** 一键翻译：请求 Background → Content Script 提取正文 */
   const handleTranslate = async () => {
     setIsExtracting(true)
     setIsError(false)
@@ -28,8 +30,10 @@ const App: React.FC = () => {
       })) as MessageResponse<ArticleResult> | undefined
 
       if (response?.ok) {
+        setPreviewMarkdown(response.data.markdown)
         setStatusText(`状态：提取完成 - ${response.data.title}`)
       } else {
+        setPreviewMarkdown('')
         setIsError(true)
         setStatusText(`状态：❌ ${response?.error ?? '提取失败'}`)
       }
@@ -61,9 +65,9 @@ const App: React.FC = () => {
         {statusText}
       </div>
 
-      {/* 2.4 结果展示区：初始态占位 */}
+      {/* 2.4 结果展示区：原文 Markdown 预览（任务 3） */}
       <main className="result-area">
-        <ResultView />
+        <ResultView markdown={previewMarkdown} />
       </main>
 
       {/* 2.5 底部操作栏：下载 / 复制 / 主题（置灰占位，启用见任务 7、8） */}

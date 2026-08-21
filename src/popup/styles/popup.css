@@ -109,6 +109,21 @@ body {
   font-size: 13px;
 }
 
+/* 原文 Markdown 预览（任务 3） */
+.result-preview {
+  margin: 0;
+  padding: 12px;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #24292f;
+  background: #f6f8fa;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+}
+
 /* 2.5 底部操作栏 */
 .action-bar {
   display: flex;

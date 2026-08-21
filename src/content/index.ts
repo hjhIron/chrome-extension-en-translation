@@ -1,7 +1,7 @@
-// 内容脚本入口：监听消息，执行正文提取（任务 2：占位实现；真实提取见任务 3）
+// 内容脚本入口：监听消息，执行正文提取
 import { MSG_EXTRACT_CONTENT } from '../shared/messages'
-import type { ExtractContentMessage, MessageResponse } from '../shared/messages'
-import type { ArticleResult } from '../shared/types'
+import type { ExtractContentMessage } from '../shared/messages'
+import { extractArticle } from './extractor'
 
 chrome.runtime.onMessage.addListener(
   (message: ExtractContentMessage, _sender, sendResponse) => {
@@ -9,15 +9,7 @@ chrome.runtime.onMessage.addListener(
       return
     }
 
-    // 占位实现：仅返回页面标题，用于验证三端消息链路（任务 3 替换为真实提取）
-    const placeholder: ArticleResult = {
-      title: document.title,
-      author: '',
-      url: window.location.href,
-      markdown: '',
-    }
-
-    const response: MessageResponse<ArticleResult> = { ok: true, data: placeholder }
-    sendResponse(response)
+    // 真实提取：克隆 DOM → Readability → Turndown（见 extractor.ts）
+    sendResponse(extractArticle())
   },
 )
