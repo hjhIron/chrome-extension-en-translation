@@ -9,5 +9,15 @@ export default defineManifest({
     default_title: '网页翻译',
     default_popup: 'src/popup/index.html',
   },
+  background: {
+    service_worker: 'src/background/index.ts',
+    type: 'module',
+  },
+  content_scripts: [
+    {
+      matches: ['<all_urls>'],
+      js: ['src/content/index.ts'],
+    },
+  ],
   permissions: ['activeTab', 'scripting', 'storage'],
 })

@@ -1,13 +1,46 @@
-// 弹出主页面应用入口组件（任务 1：静态骨架）
+// 弹出主页面应用入口组件（任务 2：接入三端消息链路与状态区提示）
 // 布局依据：docs/layouts/示意图-弹出主页面.md
-import React from 'react'
+import React, { useState } from 'react'
+import { MSG_EXTRACT_START } from '../shared/messages'
+import type { MessageResponse } from '../shared/messages'
+import type { ArticleResult } from '../shared/types'
 import TranslateButton from './components/TranslateButton'
 import ResultView from './components/ResultView'
 
-// 静态占位文案，后续任务接入真实逻辑
 const STATUS_IDLE = '状态：等待翻译'
+const STATUS_EXTRACTING = '状态：正在提取文章内容…'
 
 const App: React.FC = () => {
+  // 状态区文案（布局 2.3），isError 控制错误样式
+  const [statusText, setStatusText] = useState(STATUS_IDLE)
+  const [isError, setIsError] = useState(false)
+  const [isExtracting, setIsExtracting] = useState(false)
+
+  /** 一键翻译：请求 Background → Content Script 提取正文（占位链路） */
+  const handleTranslate = async () => {
+    setIsExtracting(true)
+    setIsError(false)
+    setStatusText(STATUS_EXTRACTING)
+
+    try {
+      const response = (await chrome.runtime.sendMessage({
+        type: MSG_EXTRACT_START,
+      })) as MessageResponse<ArticleResult> | undefined
+
+      if (response?.ok) {
+        setStatusText(`状态：提取完成 - ${response.data.title}`)
+      } else {
+        setIsError(true)
+        setStatusText(`状态：❌ ${response?.error ?? '提取失败'}`)
+      }
+    } catch {
+      setIsError(true)
+      setStatusText('状态：❌ 与后台通信失败')
+    } finally {
+      setIsExtracting(false)
+    }
+  }
+
   return (
     <div className="app">
       {/* 2.1 标题栏：插件名 + 设置入口（设置面板见任务 4） */}
@@ -18,13 +51,15 @@ const App: React.FC = () => {
         </button>
       </header>
 
-      {/* 2.2 操作区：一键翻译（核心动作，逻辑见任务 2 起） */}
+      {/* 2.2 操作区：一键翻译（核心动作） */}
       <div className="action-area">
-        <TranslateButton />
+        <TranslateButton onClick={handleTranslate} disabled={isExtracting} />
       </div>
 
       {/* 2.3 状态区：流程状态提示 */}
-      <div className="status-bar">{STATUS_IDLE}</div>
+      <div className={isError ? 'status-bar status-error' : 'status-bar'}>
+        {statusText}
+      </div>
 
       {/* 2.4 结果展示区：初始态占位 */}
       <main className="result-area">

@@ -67,6 +67,11 @@ body {
   background: #2759c4;
 }
 
+.translate-button:disabled {
+  background: #9db6ec;
+  cursor: not-allowed;
+}
+
 /* 2.3 状态区 */
 .status-bar {
   padding: 6px 14px;
@@ -74,6 +79,10 @@ body {
   color: #57606a;
   border-top: 1px solid #f0f1f3;
   border-bottom: 1px solid #f0f1f3;
+}
+
+.status-error {
+  color: #cf222e;
 }
 
 /* 2.4 结果展示区 */

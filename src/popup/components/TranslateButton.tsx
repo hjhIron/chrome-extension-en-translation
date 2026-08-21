@@ -1,9 +1,21 @@
-// 一键翻译按钮（任务 1：静态骨架，点击逻辑见任务 2 起）
+// 一键翻译按钮（任务 2：点击触发提取请求；「翻译中…」状态见任务 6）
 import React from 'react'
 
-const TranslateButton: React.FC = () => {
+interface TranslateButtonProps {
+  /** 点击回调 */
+  onClick: () => void
+  /** 提取进行中是否禁用 */
+  disabled?: boolean
+}
+
+const TranslateButton: React.FC<TranslateButtonProps> = ({ onClick, disabled }) => {
   return (
-    <button type="button" className="translate-button">
+    <button
+      type="button"
+      className="translate-button"
+      onClick={onClick}
+      disabled={disabled}
+    >
       一键翻译
     </button>
   )
