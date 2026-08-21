@@ -1,8 +1,14 @@
-// 弹出主页面应用入口组件（任务 4：接入设置面板视图切换）
+// 弹出主页面应用入口组件（任务 4：设置面板视图切换；任务 6：打字机流式输出）
 // 布局依据：docs/layouts/示意图-弹出主页面.md、docs/layouts/示意图-设置面板.md
-import React, { useState } from 'react'
-import { MSG_EXTRACT_START } from '../shared/messages'
-import type { MessageResponse } from '../shared/messages'
+import React, { useEffect, useRef, useState } from 'react'
+import {
+  MSG_EXTRACT_START,
+  MSG_TRANSLATE_START,
+  MSG_TRANSLATE_CHUNK,
+  MSG_TRANSLATE_DONE,
+  MSG_TRANSLATE_ERROR,
+} from '../shared/messages'
+import type { ExtensionMessage, MessageResponse } from '../shared/messages'
 import type { ArticleResult } from '../shared/types'
 import TranslateButton from './components/TranslateButton'
 import ResultView from './components/ResultView'
@@ -10,10 +16,23 @@ import SettingsPanel from './components/SettingsPanel'
 
 const STATUS_IDLE = '状态：等待翻译'
 const STATUS_EXTRACTING = '状态：正在提取文章内容…'
+const STATUS_TRANSLATING_PREFIX = '状态：正在翻译，已输出'
+const STATUS_DONE = '状态：翻译完成'
 const STATUS_SAVED = '状态：配置已保存'
 
 /** 当前视图：主页面或设置面板 */
 type View = 'home' | 'settings'
+
+/** 拼装译文头部（需求 3.7 输出模板）：文章标题 + 作者 + 原文链接（随翻译开始即展示） */
+function buildTranslationHeader(article: ArticleResult): string {
+  return [
+    `# ${article.title}`,
+    '',
+    `> **作者**:${article.author || '未知'}`,
+    `> **原文链接**:${article.url}`,
+    '',
+  ].join('\n')
+}
 
 const App: React.FC = () => {
   const [view, setView] = useState<View>('home')
@@ -21,34 +40,92 @@ const App: React.FC = () => {
   // 状态区文案（布局 2.3），isError 控制错误样式
   const [statusText, setStatusText] = useState(STATUS_IDLE)
   const [isError, setIsError] = useState(false)
-  const [isExtracting, setIsExtracting] = useState(false)
-  // 提取出的原文 Markdown（任务 3：结果区预览）
-  const [previewMarkdown, setPreviewMarkdown] = useState('')
+  // 提取或翻译进行中：禁用按钮并显示「翻译中…」
+  const [isBusy, setIsBusy] = useState(false)
+  // 结果展示区内容：原文预览（提取后）或流式译文（翻译中 / 完成）
+  const [resultMarkdown, setResultMarkdown] = useState('')
 
-  /** 一键翻译：请求 Background → Content Script 提取正文 */
+  // 翻译中已输出的字数（状态区实时计数）
+  const outputCharsRef = useRef(0)
+
+  /** 监听 Background 广播的翻译分片 / 完成 / 失败消息（任务 6：打字机输出） */
+  useEffect(() => {
+    const listener = (message: ExtensionMessage) => {
+      if (message.type === MSG_TRANSLATE_CHUNK) {
+        // 实时追加分片，形成打字机效果
+        outputCharsRef.current += message.chunk.length
+        setResultMarkdown((prev) => prev + message.chunk)
+        setStatusText(`${STATUS_TRANSLATING_PREFIX} ${outputCharsRef.current} 字`)
+      } else if (message.type === MSG_TRANSLATE_DONE) {
+        setIsBusy(false)
+        setStatusText(STATUS_DONE)
+      } else if (message.type === MSG_TRANSLATE_ERROR) {
+        setIsBusy(false)
+        setIsError(true)
+        setStatusText(`状态：❌ ${message.error}`)
+      }
+    }
+
+    chrome.runtime.onMessage.addListener(listener)
+    return () => {
+      chrome.runtime.onMessage.removeListener(listener)
+    }
+  }, [])
+
+  /** 一键翻译：提取正文 → 请求 Background 流式翻译（布局 2.2） */
   const handleTranslate = async () => {
-    setIsExtracting(true)
+    setIsBusy(true)
     setIsError(false)
     setStatusText(STATUS_EXTRACTING)
 
+    // 第一步：请求 Background 提取当前页面正文
+    let article: ArticleResult
     try {
-      const response = (await chrome.runtime.sendMessage({
+      const extractResponse = (await chrome.runtime.sendMessage({
         type: MSG_EXTRACT_START,
       })) as MessageResponse<ArticleResult> | undefined
 
-      if (response?.ok) {
-        setPreviewMarkdown(response.data.markdown)
-        setStatusText(`状态：提取完成 - ${response.data.title}`)
-      } else {
-        setPreviewMarkdown('')
+      if (!extractResponse?.ok) {
+        setResultMarkdown('')
         setIsError(true)
-        setStatusText(`状态：❌ ${response?.error ?? '提取失败'}`)
+        setStatusText(`状态：❌ ${extractResponse?.error ?? '提取失败'}`)
+        setIsBusy(false)
+        return
+      }
+      article = extractResponse.data
+    } catch {
+      setResultMarkdown('')
+      setIsError(true)
+      setStatusText('状态：❌ 与后台通信失败')
+      setIsBusy(false)
+      return
+    }
+
+    // 提取成功：先展示原文预览，作为翻译未启动前的兜底
+    setResultMarkdown(article.markdown)
+
+    // 第二步：请求 Background 开始流式翻译（翻译中保持禁用按钮，分片到达后打字机输出）
+    try {
+      const translateResponse = (await chrome.runtime.sendMessage({
+        type: MSG_TRANSLATE_START,
+        article,
+      })) as MessageResponse<null> | undefined
+
+      if (translateResponse?.ok) {
+        // 翻译已受理：重置字数计数，立即展示元信息头部，正文随分片追加
+        outputCharsRef.current = 0
+        setResultMarkdown(buildTranslationHeader(article))
+        setStatusText(`${STATUS_TRANSLATING_PREFIX} 0 字`)
+      } else {
+        // 翻译未受理（如未配置 API Key）：保留原文预览并提示错误
+        setIsError(true)
+        setStatusText(`状态：❌ ${translateResponse?.error ?? '翻译启动失败'}`)
+        setIsBusy(false)
       }
     } catch {
       setIsError(true)
       setStatusText('状态：❌ 与后台通信失败')
-    } finally {
-      setIsExtracting(false)
+      setIsBusy(false)
     }
   }
 
@@ -80,9 +157,13 @@ const App: React.FC = () => {
         </button>
       </header>
 
-      {/* 2.2 操作区：一键翻译（核心动作） */}
+      {/* 2.2 操作区：一键翻译（翻译中禁用并显示「翻译中…」） */}
       <div className="action-area">
-        <TranslateButton onClick={handleTranslate} disabled={isExtracting} />
+        <TranslateButton
+          onClick={handleTranslate}
+          disabled={isBusy}
+          label={isBusy ? '翻译中…' : '一键翻译'}
+        />
       </div>
 
       {/* 2.3 状态区：流程状态提示 */}
@@ -90,9 +171,9 @@ const App: React.FC = () => {
         {statusText}
       </div>
 
-      {/* 2.4 结果展示区：原文 Markdown 预览（任务 3） */}
+      {/* 2.4 结果展示区：原文预览 / 打字机流式译文（任务 6） */}
       <main className="result-area">
-        <ResultView markdown={previewMarkdown} />
+        <ResultView markdown={resultMarkdown} />
       </main>
 
       {/* 2.5 底部操作栏：下载 / 复制 / 主题（置灰占位，启用见任务 7、8） */}
