@@ -20,4 +20,6 @@ export default defineManifest({
     },
   ],
   permissions: ['activeTab', 'scripting', 'storage'],
+  // 允许 Background 跨域调用用户配置的模型服务（OpenAI 兼容端点）
+  host_permissions: ['https://*/*'],
 })
