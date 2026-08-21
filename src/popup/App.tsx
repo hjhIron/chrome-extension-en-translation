@@ -1,8 +1,9 @@
-// 弹出主页面应用入口组件（任务 4：设置面板视图切换；任务 6：打字机流式输出；任务 7：md-wx 完整渲染；任务 9：最近一次结果持久化）
+// 弹出主页面应用入口组件（任务 4：设置面板视图切换；任务 6：打字机流式输出；任务 7：md-wx 完整渲染；任务 9：最近一次结果读取展示）
 // 布局依据：docs/layouts/示意图-弹出主页面.md、docs/layouts/示意图-设置面板.md
 import React, { useEffect, useRef, useState } from 'react'
 import type { ThemeType } from 'md-wx'
 import { STORAGE_KEY_RESULT } from '../shared/constants'
+import { buildTranslationHeader } from '../shared/format'
 import {
   MSG_EXTRACT_START,
   MSG_TRANSLATE_START,
@@ -47,17 +48,6 @@ function sanitizeFileName(title: string): string {
 /** 当前视图：主页面或设置面板 */
 type View = 'home' | 'settings'
 
-/** 拼装译文头部（需求 3.7 输出模板）：文章标题 + 作者 + 原文链接（随翻译开始即展示） */
-function buildTranslationHeader(article: ArticleResult): string {
-  return [
-    `# ${article.title}`,
-    '',
-    `> **作者**:${article.author || '未知'}`,
-    `> **原文链接**:${article.url}`,
-    '',
-  ].join('\n')
-}
-
 const App: React.FC = () => {
   const [view, setView] = useState<View>('home')
 
@@ -75,10 +65,6 @@ const App: React.FC = () => {
 
   // 翻译中已输出的字数（状态区实时计数）
   const outputCharsRef = useRef(0)
-  // 完整译文（头部 + 流式正文），供 DONE 时持久化
-  const translatedTextRef = useRef('')
-  // 当前翻译的文章元数据（持久化记录用）
-  const articleRef = useRef<ArticleResult | null>(null)
 
   /** 打开插件时读取最近一次翻译结果并展示（布局 3：交互流程、任务 9） */
   useEffect(() => {
@@ -87,7 +73,6 @@ const App: React.FC = () => {
       .then((stored) => {
         const record = stored[STORAGE_KEY_RESULT] as TranslationResult | undefined
         if (record?.markdown) {
-          translatedTextRef.current = record.markdown
           setResultMarkdown(record.markdown)
           setIsCompleted(true)
           setStatusText(STATUS_LOADED_LAST)
@@ -104,25 +89,13 @@ const App: React.FC = () => {
       if (message.type === MSG_TRANSLATE_CHUNK) {
         // 实时追加分片，形成打字机效果
         outputCharsRef.current += message.chunk.length
-        translatedTextRef.current += message.chunk
-        setResultMarkdown(translatedTextRef.current)
+        setResultMarkdown((prev) => prev + message.chunk)
         setStatusText(`${STATUS_TRANSLATING_PREFIX} ${outputCharsRef.current} 字`)
       } else if (message.type === MSG_TRANSLATE_DONE) {
+        // 完整译文已由 Background 持久化（任务 10），此处仅切换完成态展示
         setIsBusy(false)
         setIsCompleted(true)
         setStatusText(STATUS_DONE)
-        // 翻译完成：将最近一次结果写入本地存储（单键覆盖，无历史，任务 9）
-        const article = articleRef.current
-        if (article) {
-          const record: TranslationResult = {
-            title: article.title,
-            author: article.author,
-            url: article.url,
-            markdown: translatedTextRef.current,
-            updatedAt: Date.now(),
-          }
-          void chrome.storage.local.set({ [STORAGE_KEY_RESULT]: record }).catch(() => {})
-        }
       } else if (message.type === MSG_TRANSLATE_ERROR) {
         setIsBusy(false)
         setIsError(true)
@@ -166,8 +139,7 @@ const App: React.FC = () => {
       return
     }
 
-    // 提取成功：记录文章元数据，先展示原文预览，作为翻译未启动前的兜底
-    articleRef.current = article
+    // 提取成功：先展示原文预览，作为翻译未启动前的兜底
     setResultMarkdown(article.markdown)
 
     // 第二步：请求 Background 开始流式翻译（翻译中保持禁用按钮，分片到达后打字机输出）
@@ -180,8 +152,7 @@ const App: React.FC = () => {
       if (translateResponse?.ok) {
         // 翻译已受理：重置字数计数，立即展示元信息头部，正文随分片追加
         outputCharsRef.current = 0
-        translatedTextRef.current = buildTranslationHeader(article)
-        setResultMarkdown(translatedTextRef.current)
+        setResultMarkdown(buildTranslationHeader(article))
         setStatusText(`${STATUS_TRANSLATING_PREFIX} 0 字`)
       } else {
         // 翻译未受理（如未配置 API Key）：保留原文预览并提示错误

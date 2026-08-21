@@ -1,7 +1,8 @@
-// 翻译模块（任务 5）：OpenAI 兼容接口流式调用，分片广播转发至 Popup
-import { STORAGE_KEY_CONFIG, DEFAULT_MODEL_CONFIG } from '../shared/constants'
-import type { ArticleResult, ModelConfig } from '../shared/types'
+// 翻译模块（任务 5）：OpenAI 兼容接口流式调用，分片广播转发至 Popup；完成后持久化（任务 10）
+import { STORAGE_KEY_CONFIG, STORAGE_KEY_RESULT, DEFAULT_MODEL_CONFIG } from '../shared/constants'
+import type { ArticleResult, ModelConfig, TranslationResult } from '../shared/types'
 import { MSG_TRANSLATE_CHUNK } from '../shared/messages'
+import { buildTranslationHeader } from '../shared/format'
 
 /** 单次输入长度阈值（字符），超过则执行首尾截断，避免超出模型上下文 */
 const MAX_INPUT_CHARS = 15000
@@ -193,10 +194,24 @@ export async function translateArticle(article: ArticleResult): Promise<void> {
   }
 
   try {
+    // 累积增量分片：一边广播给 Popup（打字机效果），一边拼装完整译文
+    const chunks: string[] = []
     for await (const chunk of readSSEStream(response.body)) {
+      chunks.push(chunk)
       // 广播分片；Popup 关闭等无接收端场景下忽略发送失败
       await chrome.runtime.sendMessage({ type: MSG_TRANSLATE_CHUNK, chunk }).catch(() => {})
     }
+
+    // 翻译完成：将最近一次结果写入本地存储（单键覆盖，无历史，任务 9/10）
+    // 即使 Popup 中途关闭，完整译文也已由 Background 持久化，下次打开仍可恢复
+    const record: TranslationResult = {
+      title: article.title,
+      author: article.author,
+      url: article.url,
+      markdown: `${buildTranslationHeader(article)}${chunks.join('')}`,
+      updatedAt: Date.now(),
+    }
+    await chrome.storage.local.set({ [STORAGE_KEY_RESULT]: record }).catch(() => {})
   } catch (error) {
     throw new Error(error instanceof Error ? error.message : '流式响应解析失败')
   }
