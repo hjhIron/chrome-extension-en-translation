@@ -21,9 +21,26 @@ const STATUS_TRANSLATING_PREFIX = '状态：正在翻译，已输出'
 const STATUS_DONE = '状态：翻译完成'
 const STATUS_SAVED = '状态：配置已保存'
 const STATUS_COPIED = '状态：已复制到剪贴板'
+const STATUS_DOWNLOAD_PREFIX = '状态：已下载'
 
 /** md-wx 内置 5 种主题（布局 2.5「🎨 主题」循环切换） */
 const THEMES: ThemeType[] = ['minimal', 'sakura', 'forest', 'ocean', 'sunset']
+
+/** 从译文 Markdown 解析文章标题（头部首行为 `# 标题`） */
+function extractTitle(markdown: string): string {
+  const match = markdown.match(/^#\s+(.+)$/m)
+  return match ? match[1].trim() : ''
+}
+
+/** 清洗非法文件名字符，生成安全的下载文件名 */
+function sanitizeFileName(title: string): string {
+  const cleaned = title
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80)
+  return cleaned || 'translation'
+}
 
 /** 当前视图：主页面或设置面板 */
 type View = 'home' | 'settings'
@@ -181,6 +198,26 @@ const App: React.FC = () => {
     }
   }
 
+  /** 底部「⬇ 下载 .md」：将最终译文下载为 .md 文件（布局 2.5、任务 8） */
+  const handleDownload = () => {
+    if (!resultMarkdown) {
+      return
+    }
+    const title = extractTitle(resultMarkdown)
+    const fileName = `${sanitizeFileName(title)}.md`
+    const blob = new Blob([resultMarkdown], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = fileName
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+    setIsError(false)
+    setStatusText(`${STATUS_DOWNLOAD_PREFIX} ${fileName}`)
+  }
+
   // 设置面板视图（布局：示意图-设置面板.md）
   if (view === 'settings') {
     return <SettingsPanel onSaved={handleSettingsSaved} onBack={() => setView('home')} />
@@ -229,7 +266,12 @@ const App: React.FC = () => {
 
       {/* 2.5 底部操作栏：下载（任务 8）/ 复制、主题（任务 7） */}
       <footer className="action-bar">
-        <button type="button" className="bar-button" disabled>
+        <button
+          type="button"
+          className="bar-button"
+          onClick={handleDownload}
+          disabled={!resultMarkdown}
+        >
           ⬇ 下载 .md
         </button>
         <button
