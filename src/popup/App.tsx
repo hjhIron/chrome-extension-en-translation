@@ -1,16 +1,23 @@
-// 弹出主页面应用入口组件（任务 2：接入三端消息链路与状态区提示）
-// 布局依据：docs/layouts/示意图-弹出主页面.md
+// 弹出主页面应用入口组件（任务 4：接入设置面板视图切换）
+// 布局依据：docs/layouts/示意图-弹出主页面.md、docs/layouts/示意图-设置面板.md
 import React, { useState } from 'react'
 import { MSG_EXTRACT_START } from '../shared/messages'
 import type { MessageResponse } from '../shared/messages'
 import type { ArticleResult } from '../shared/types'
 import TranslateButton from './components/TranslateButton'
 import ResultView from './components/ResultView'
+import SettingsPanel from './components/SettingsPanel'
 
 const STATUS_IDLE = '状态：等待翻译'
 const STATUS_EXTRACTING = '状态：正在提取文章内容…'
+const STATUS_SAVED = '状态：配置已保存'
+
+/** 当前视图：主页面或设置面板 */
+type View = 'home' | 'settings'
 
 const App: React.FC = () => {
+  const [view, setView] = useState<View>('home')
+
   // 状态区文案（布局 2.3），isError 控制错误样式
   const [statusText, setStatusText] = useState(STATUS_IDLE)
   const [isError, setIsError] = useState(false)
@@ -45,12 +52,30 @@ const App: React.FC = () => {
     }
   }
 
+  /** 设置面板保存成功：返回主页面并提示 */
+  const handleSettingsSaved = () => {
+    setView('home')
+    setIsError(false)
+    setStatusText(STATUS_SAVED)
+  }
+
+  // 设置面板视图（布局：示意图-设置面板.md）
+  if (view === 'settings') {
+    return <SettingsPanel onSaved={handleSettingsSaved} onBack={() => setView('home')} />
+  }
+
+  // 主页面视图（布局：示意图-弹出主页面.md）
   return (
     <div className="app">
-      {/* 2.1 标题栏：插件名 + 设置入口（设置面板见任务 4） */}
+      {/* 2.1 标题栏：插件名 + 设置入口 */}
       <header className="app-header">
         <span className="app-title">网页翻译</span>
-        <button type="button" className="icon-button" title="设置">
+        <button
+          type="button"
+          className="icon-button"
+          title="设置"
+          onClick={() => setView('settings')}
+        >
           ⚙
         </button>
       </header>

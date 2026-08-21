@@ -149,3 +149,97 @@ body {
   cursor: not-allowed;
   opacity: 0.7;
 }
+
+/* 设置面板（布局：示意图-设置面板.md） */
+.settings-panel {
+  width: 400px;
+  display: flex;
+  flex-direction: column;
+  min-height: 480px;
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.settings-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.settings-fields {
+  flex: 1;
+  padding: 14px;
+}
+
+.settings-field {
+  margin-bottom: 16px;
+}
+
+.settings-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: #57606a;
+}
+
+.settings-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.settings-input {
+  flex: 1;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: #24292f;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  outline: none;
+}
+
+.settings-input:focus {
+  border-color: #2f6feb;
+}
+
+.settings-toggle {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: #57606a;
+  background: #f6f8fa;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.settings-error {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #cf222e;
+}
+
+.settings-actions {
+  padding: 14px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.save-button {
+  width: 100%;
+  padding: 10px 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+  background: #2f6feb;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.save-button:hover {
+  background: #2759c4;
+}
